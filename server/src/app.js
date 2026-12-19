@@ -11,7 +11,7 @@ import incidentRoutes from './routes/incidentRoutes.js';
 import { getClientOrigin } from './config/clientOrigin.js';
 
 const app = express();
-
+app.set("trust proxy", 1);
 app.use(helmet());
 app.use(cors({ origin: getClientOrigin() }));
 app.use(express.json());
