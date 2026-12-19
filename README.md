@@ -156,8 +156,45 @@ npm run build
 - Socket reconnect replay is capped at 200 events; older history is available through the paginated REST timeline.
 - The hosted backend may have free-tier cold starts. Atlas Network Access must allow the demo server's IP.
 - The board uses buttons rather than drag-and-drop.
-- Member invitations are by email address for existing users; invitation emails are not sent.
+- Members are added by email for existing users; there are no invite tokens or invitation emails.
+- Only owner and member roles are supported.
+- There are no idempotency keys or per-incident event sequence numbers.
 
 ## AI development experience (Code0)
 
-WarRoom was built iteratively with Code0 inside VS Code: planning each feature, implementing it in the existing repository structure, and checking backend behavior with automated tests and client builds. Human approval gates were used for larger changes, and implementation decisions and limitations are documented alongside the code.
+I used Code0 inside VS Code for planning, implementation, debugging, and testing. I reviewed every generated file, ran the tests, and verified behavior manually before committing.
+
+### Design review and scope control
+
+**What I asked:** Review my WarRoom plan and propose schemas, endpoints, and socket events.  
+**How Code0 helped:** It proposed a fuller design with transactions, invite tokens, idempotency keys, and sequence numbers.  
+**What I verified myself:** I judged what fit the 72-hour limit and deliberately cut transactions, invites, idempotency keys, and extra roles; these are listed under Known limitations.  
+**Outcome:** A smaller design with a single REST write path.
+
+### Backend scaffold
+
+**What I asked:** Set up Express, MongoDB connection, central error handler, health route, and a Socket.io placeholder.  
+**How Code0 helped:** It generated the structure and files from an approved plan.  
+**What I verified myself:** I ran `npm test`, hit `/api/health`, and broke the Mongo URI on purpose to confirm the server logs the failure and does not start.  
+**Outcome:** A testable app/server split.
+
+### Task version-conflict handling
+
+**What I asked:** Implement task updates that apply only when the client's version matches, returning 409 with the latest task otherwise; and auto-unassign tasks when a member is removed, bumping versions.  
+**How Code0 helped:** It wrote the atomic `findOneAndUpdate` filter with `$inc` version and the related tests.  
+**What I verified myself:** I tested a stale version returns 409 with the latest task, and checked conflicts in two browser windows.  
+**Outcome:** Safe concurrent edits with client rollback.
+
+### Socket.io layer and presence
+
+**What I asked:** JWT handshake auth, membership-checked room join, broadcasts after successful REST writes, per-user presence, and replay with `afterEventId`.  
+**How Code0 helped:** It generated the handlers, presence tracking, and `socket.io-client` tests.  
+**What I verified myself:** I tested non-members are rejected, two sockets keep a user online until the last disconnects, and removed members stop receiving events.  
+**Outcome:** Live sync with reconnect catch-up.
+
+### Production debugging
+
+**What I asked:** Help diagnose deployment failures.  
+**How Code0 helped:** It pointed to causes for the SRV DNS lookup failure, CORS origin mismatch, SPA 404 on Vercel, and the `express-rate-limit` X-Forwarded-For warning.  
+**What I verified myself:** I confirmed each with `nslookup`, request header checks, and Render logs before changing settings; I set `trust proxy` to 1.  
+**Outcome:** Working deployment on Vercel, Render, and Atlas.
